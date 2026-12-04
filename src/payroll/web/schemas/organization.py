@@ -12,3 +12,12 @@ class OrganizationInput(BaseModel):
     inn: str
     kpp: str
     address: str
+
+
+class OrganizationResponse(BaseModel):
+    """Возвращает сохранённые реквизиты организации."""
+
+    name: str
+    inn: str
+    kpp: str
+    address: str

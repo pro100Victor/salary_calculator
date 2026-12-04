@@ -11,3 +11,11 @@ class PositionInput(BaseModel):
     name: str
     base_rate: str
     seniority_percent: str
+
+
+class PositionResponse(BaseModel):
+    """Возвращает тариф должности; суммы приходят строками."""
+
+    name: str
+    base_rate: str
+    seniority_percent: str
