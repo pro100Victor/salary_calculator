@@ -1,21 +1,22 @@
 """Команды экранов: ввод → сервис → JSON, без формул и SQL."""
 
-from typing import Any
-
 from fastapi import APIRouter, Depends, Request
 
 from payroll.models import Period
 from payroll.web.dependencies import Services, require_login
 from payroll.web.schemas.calculation import CalculationInput
 from payroll.web.schemas.dismissal import DismissalInput
-from payroll.web.schemas.employee import EmployeeInput
+from payroll.web.schemas.employee import EmployeeInput, EmployeeResponse
 from payroll.web.schemas.entry import EntryInput
 from payroll.web.schemas.norm import NormInput
-from payroll.web.schemas.organization import OrganizationInput
-from payroll.web.schemas.position import PositionInput
+from payroll.web.schemas.organization import OrganizationInput, OrganizationResponse
+from payroll.web.schemas.period import PeriodViewResponse
+from payroll.web.schemas.position import PositionInput, PositionResponse
+from payroll.web.schemas.rate import RateResponse
+from payroll.web.schemas.state import StateResponse
 from payroll.web.serialization import to_json
 from payroll.web.validation import checked
-from payroll.web.views import directory_view, period_view
+from payroll.web.views import directory_view, employee_response, period_view
 
 router = APIRouter(prefix="/api", dependencies=[Depends(require_login)])
 
@@ -28,18 +29,20 @@ def read_period(year: int, month: int) -> Period:
     return Period(year, month)
 
 
-@router.get("/state")
-def state(services: Services, request: Request) -> dict[str, Any]:
+@router.get("/state", response_model=StateResponse)
+def state(services: Services, request: Request) -> StateResponse:
     """Возвращает справочники и режим хранения для главной страницы."""
 
-    return {
-        **directory_view(services),
-        "storage_mode": request.app.state.provider.storage_mode,
-    }
+    return StateResponse(
+        **directory_view(services).model_dump(),
+        storage_mode=request.app.state.provider.storage_mode,
+    )
 
 
-@router.put("/organization")
-def organization(data: OrganizationInput, services: Services) -> Any:
+@router.put("/organization", response_model=OrganizationResponse)
+def organization(
+    data: OrganizationInput, services: Services
+) -> OrganizationResponse:
     """Сохраняет реквизиты с общими для CLI и веба правилами."""
 
     service = services.organization
@@ -47,11 +50,13 @@ def organization(data: OrganizationInput, services: Services) -> Any:
     checked("inn", lambda: service.validate_inn(data.inn))
     checked("kpp", lambda: service.validate_kpp(data.kpp, data.inn))
     checked("address", lambda: service.validate_address(data.address))
-    return to_json(service.set_organization(**data.model_dump()))
+    return OrganizationResponse.model_validate(
+        to_json(service.set_organization(**data.model_dump()))
+    )
 
 
-@router.put("/positions")
-def position(data: PositionInput, services: Services) -> Any:
+@router.put("/positions", response_model=PositionResponse)
+def position(data: PositionInput, services: Services) -> PositionResponse:
     """Добавляет или обновляет тариф существующим сервисом организации."""
 
     service = services.organization
@@ -62,11 +67,13 @@ def position(data: PositionInput, services: Services) -> Any:
         "seniority_percent",
         lambda: service.validate_seniority_percent(data.seniority_percent),
     )
-    return to_json(service.set_position(**data.model_dump()))
+    return PositionResponse.model_validate(
+        to_json(service.set_position(**data.model_dump()))
+    )
 
 
-@router.get("/rate")
-def rate(position: str, experience_years: int, services: Services) -> dict[str, str]:
+@router.get("/rate", response_model=RateResponse)
+def rate(position: str, experience_years: int, services: Services) -> RateResponse:
     """Показывает ставку с сервера без повторения формулы в JavaScript."""
 
     checked("position", lambda: services.organization.get_position(position))
@@ -74,11 +81,11 @@ def rate(position: str, experience_years: int, services: Services) -> dict[str, 
         "experience_years",
         lambda: services.organization.validate_experience_years(experience_years),
     )
-    return {
-        "rate_per_shift": str(
+    return RateResponse(
+        rate_per_shift=str(
             services.organization.rate_for(position, experience_years)
         )
-    }
+    )
 
 
 def validate_employee(
@@ -105,25 +112,35 @@ def validate_employee(
     )
 
 
-@router.post("/employees", status_code=201)
-def add_employee(data: EmployeeInput, services: Services) -> Any:
+@router.post("/employees", status_code=201, response_model=EmployeeResponse)
+def add_employee(
+    data: EmployeeInput, services: Services
+) -> EmployeeResponse:
     """Создаёт карточку; окончательная проверка остаётся в сервисе."""
 
     services.organization.get_organization()
     validate_employee(data, services)
-    return to_json(services.employees.add_employee(**data.model_dump()))
+    employee = services.employees.add_employee(**data.model_dump())
+    return employee_response(employee)
 
 
-@router.put("/employees/{employee_id}")
-def update_employee(employee_id: int, data: EmployeeInput, services: Services) -> Any:
+@router.put("/employees/{employee_id}", response_model=EmployeeResponse)
+def update_employee(
+    employee_id: int, data: EmployeeInput, services: Services
+) -> EmployeeResponse:
     """Редактирует карточку с сохранением серверного расчёта ставки."""
 
     validate_employee(data, services, employee_id)
-    return to_json(services.employees.update_employee(employee_id, **data.model_dump()))
+    employee = services.employees.update_employee(
+        employee_id, **data.model_dump()
+    )
+    return employee_response(employee)
 
 
-@router.post("/employees/{employee_id}/dismiss")
-def dismiss_employee(employee_id: int, data: DismissalInput, services: Services) -> Any:
+@router.post("/employees/{employee_id}/dismiss", response_model=EmployeeResponse)
+def dismiss_employee(
+    employee_id: int, data: DismissalInput, services: Services
+) -> EmployeeResponse:
     """Увольняет сотрудника, не удаляя его историю."""
 
     checked(
@@ -132,20 +149,23 @@ def dismiss_employee(employee_id: int, data: DismissalInput, services: Services)
             employee_id, data.dismissal_date
         ),
     )
-    return to_json(
-        services.employees.dismiss_employee(employee_id, data.dismissal_date)
-    )
+    employee = services.employees.dismiss_employee(employee_id, data.dismissal_date)
+    return employee_response(employee)
 
 
-@router.get("/periods/{year}/{month}")
-def get_period(year: int, month: int, services: Services) -> dict[str, Any]:
+@router.get("/periods/{year}/{month}", response_model=PeriodViewResponse)
+def get_period(
+    year: int, month: int, services: Services
+) -> PeriodViewResponse:
     """Загружает выбранный период без создания данных."""
 
     return period_view(services, read_period(year, month))
 
 
-@router.put("/periods/{year}/{month}/norm")
-def norm(year: int, month: int, data: NormInput, services: Services) -> dict[str, Any]:
+@router.put("/periods/{year}/{month}/norm", response_model=PeriodViewResponse)
+def norm(
+    year: int, month: int, data: NormInput, services: Services
+) -> PeriodViewResponse:
     """Меняет норму только до создания табеля, как в существующем CLI."""
 
     period = read_period(year, month)
@@ -160,8 +180,8 @@ def norm(year: int, month: int, data: NormInput, services: Services) -> dict[str
     return period_view(services, period)
 
 
-@router.post("/periods/{year}/{month}/timesheet")
-def generate(year: int, month: int, services: Services) -> dict[str, Any]:
+@router.post("/periods/{year}/{month}/timesheet", response_model=PeriodViewResponse)
+def generate(year: int, month: int, services: Services) -> PeriodViewResponse:
     """Формирует табель по пересечению месяца с датами работы сотрудников."""
 
     period = read_period(year, month)
@@ -170,10 +190,13 @@ def generate(year: int, month: int, services: Services) -> dict[str, Any]:
     return period_view(services, period)
 
 
-@router.put("/periods/{year}/{month}/entries/{employee_id}")
+@router.put(
+    "/periods/{year}/{month}/entries/{employee_id}",
+    response_model=PeriodViewResponse,
+)
 def fill(
     year: int, month: int, employee_id: int, data: EntryInput, services: Services
-) -> dict[str, Any]:
+) -> PeriodViewResponse:
     """Сохраняет одну строку; при ошибке остальные строки не меняются."""
 
     period = read_period(year, month)
@@ -194,10 +217,10 @@ def fill(
     return period_view(services, period)
 
 
-@router.post("/periods/{year}/{month}/statement")
+@router.post("/periods/{year}/{month}/statement", response_model=PeriodViewResponse)
 def calculate(
     year: int, month: int, data: CalculationInput, services: Services
-) -> dict[str, Any]:
+) -> PeriodViewResponse:
     """Запускает существующее расчётное ядро с явным подтверждением перерасчёта."""
 
     period = read_period(year, month)
@@ -205,8 +228,8 @@ def calculate(
     return period_view(services, period)
 
 
-@router.post("/periods/{year}/{month}/close")
-def close(year: int, month: int, services: Services) -> dict[str, Any]:
+@router.post("/periods/{year}/{month}/close", response_model=PeriodViewResponse)
+def close(year: int, month: int, services: Services) -> PeriodViewResponse:
     """Закрывает период через проверку актуальности ведомости в PayrollService."""
 
     period = read_period(year, month)

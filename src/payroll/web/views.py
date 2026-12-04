@@ -1,31 +1,50 @@
 """Представления состояния для экранов; чтение не создаёт табели."""
 
-from typing import Any
-
 from payroll.application.services import ApplicationServices
-from payroll.models import Period
+from payroll.models import Employee, Period
+from payroll.web.schemas.employee import EmployeeResponse
+from payroll.web.schemas.organization import OrganizationResponse
+from payroll.web.schemas.period import (
+    PeriodResponse,
+    PeriodViewResponse,
+    PayrollStatementResponse,
+    TimesheetResponse,
+)
+from payroll.web.schemas.position import PositionResponse
+from payroll.web.schemas.state import DirectoryResponse
 from payroll.web.serialization import to_json
 
 
-def directory_view(services: ApplicationServices) -> dict[str, Any]:
+def employee_response(item: Employee) -> EmployeeResponse:
+    """Собирает ответ сотрудника с вычисляемым статусом."""
+
+    return EmployeeResponse.model_validate({**to_json(item), "status": item.status})
+
+
+def directory_view(services: ApplicationServices) -> DirectoryResponse:
     """Возвращает реквизиты, должности и сотрудников с серверными ставками."""
 
     try:
         organization = services.organization.get_organization()
     except LookupError:
         organization = None
-    employees = [
-        {**to_json(item), "status": item.status}
-        for item in services.employees.get_all_employees()
-    ]
-    return {
-        "organization": to_json(organization),
-        "positions": to_json(services.organization.list_positions()),
-        "employees": employees,
-    }
+    return DirectoryResponse(
+        organization=(
+            OrganizationResponse.model_validate(to_json(organization))
+            if organization is not None
+            else None
+        ),
+        positions=[
+            PositionResponse.model_validate(to_json(item))
+            for item in services.organization.list_positions()
+        ],
+        employees=[
+            employee_response(item) for item in services.employees.get_all_employees()
+        ],
+    )
 
 
-def period_view(services: ApplicationServices, period: Period) -> dict[str, Any]:
+def period_view(services: ApplicationServices, period: Period) -> PeriodViewResponse:
     """Возвращает табель и ведомость с итогами и признаком устаревания."""
 
     try:
@@ -38,18 +57,24 @@ def period_view(services: ApplicationServices, period: Period) -> dict[str, Any]
         statement = None
     statement_data = None
     if statement is not None:
-        statement_data = {
-            **to_json(statement),
-            "total_accrued": str(statement.total_accrued),
-            "total_tax": str(statement.total_tax),
-            "total_to_pay": str(statement.total_to_pay),
-            "is_current": services.payroll.is_current(period),
-        }
-    return {
-        "period": to_json(period),
-        "norm": timesheet.shift_norm
+        statement_data = PayrollStatementResponse.model_validate(
+            {
+                **to_json(statement),
+                "total_accrued": str(statement.total_accrued),
+                "total_tax": str(statement.total_tax),
+                "total_to_pay": str(statement.total_to_pay),
+                "is_current": services.payroll.is_current(period),
+            }
+        )
+    return PeriodViewResponse(
+        period=PeriodResponse.model_validate(to_json(period)),
+        norm=timesheet.shift_norm
         if timesheet
         else services.calendar.get_norm(period),
-        "timesheet": to_json(timesheet),
-        "statement": statement_data,
-    }
+        timesheet=(
+            TimesheetResponse.model_validate(to_json(timesheet))
+            if timesheet is not None
+            else None
+        ),
+        statement=statement_data,
+    )
