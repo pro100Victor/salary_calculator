@@ -1,15 +1,14 @@
 """Маппер StatementMapper."""
 
+from payroll.db.mapping.payroll_result import PayrollResultMapper
 from payroll.db.models import (
     StatementResultRow,
     StatementRow,
 )
 from payroll.models import (
     PayrollStatement,
+    Period,
 )
-
-from .payroll_result import PayrollResultMapper
-from .period import PeriodMapper
 
 
 class StatementMapper:
@@ -23,8 +22,20 @@ class StatementMapper:
 
         results = [PayrollResultMapper.to_domain(row) for row in rows]
         return PayrollStatement(
-            PeriodMapper.to_domain(header.year, header.month),
+            Period(header.year, header.month),
             header.organization_name,
             tuple(results),
             header.source_revision,
         )
+
+    @staticmethod
+    def to_orm(
+        statement: PayrollStatement, row: StatementRow | None = None
+    ) -> StatementRow:
+        """Создаёт или обновляет шапку; строки переносит PayrollResultMapper."""
+
+        if row is None:
+            row = StatementRow(year=statement.period.year, month=statement.period.month)
+        row.organization_name = statement.organization_name
+        row.source_revision = statement.source_revision
+        return row

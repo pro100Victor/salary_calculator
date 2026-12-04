@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from decimal import Decimal
 
-from .employee import Employee
+from payroll.models.employee import Employee
 
 
 @dataclass(frozen=True)

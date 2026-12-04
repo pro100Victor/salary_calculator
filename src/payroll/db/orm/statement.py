@@ -16,8 +16,8 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from payroll.db.base import Base
 
 if TYPE_CHECKING:
-    from .statement_result import StatementResultRow
-    from .timesheet import TimesheetRow
+    from payroll.db.orm.statement_result import StatementResultRow
+    from payroll.db.orm.timesheet import TimesheetRow
 
 
 class StatementRow(Base):

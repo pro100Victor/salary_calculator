@@ -27,15 +27,19 @@ class EmployeeMapper:
         )
 
     @staticmethod
-    def fields(employee: Employee) -> dict[str, object]:
-        """Возвращает изменяемые поля карточки для записи в ORM-ряд."""
+    def to_orm(employee: Employee, row: EmployeeRow | None = None) -> EmployeeRow:
+        """Создаёт или обновляет ORM-карточку, сохраняя выданный базой ID."""
 
-        return {
-            "full_name": employee.full_name,
-            "inn": employee.inn,
-            "position": employee.position,
-            "hire_date": employee.hire_date,
-            "experience_years": employee.experience_years,
-            "rate_per_shift": employee.rate_per_shift,
-            "dismissal_date": employee.dismissal_date,
-        }
+        if row is None:
+            row = EmployeeRow()
+            if employee.employee_id != 0:
+                row.employee_id = employee.employee_id
+
+        row.full_name = employee.full_name
+        row.inn = employee.inn
+        row.position = employee.position
+        row.hire_date = employee.hire_date
+        row.experience_years = employee.experience_years
+        row.rate_per_shift = employee.rate_per_shift
+        row.dismissal_date = employee.dismissal_date
+        return row

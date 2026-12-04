@@ -19,10 +19,10 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from payroll.db.base import Base
 
 if TYPE_CHECKING:
-    from .position import PositionRow
-    from .statement_result import StatementResultRow
-    from .timesheet import TimesheetRow
-    from .timesheet_entry import TimesheetEntryRow
+    from payroll.db.orm.position import PositionRow
+    from payroll.db.orm.statement_result import StatementResultRow
+    from payroll.db.orm.timesheet import TimesheetRow
+    from payroll.db.orm.timesheet_entry import TimesheetEntryRow
 
 
 class EmployeeRow(Base):

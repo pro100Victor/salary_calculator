@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 
-from .period import Period
-from .timesheet_entry import TimesheetEntry
+from payroll.models.period import Period
+from payroll.models.timesheet_entry import TimesheetEntry
 
 
 @dataclass

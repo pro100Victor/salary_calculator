@@ -32,21 +32,24 @@ class PayrollResultMapper:
         )
 
     @staticmethod
-    def fields(result: PayrollResult) -> dict[str, object]:
-        """Возвращает поля строки ведомости для записи в ORM-ряд."""
+    def to_orm(result: PayrollResult, statement_id: int) -> StatementResultRow:
+        """Создаёт строку ведомости из исторического снимка сотрудника."""
 
-        return {
-            "full_name": result.employee.full_name,
-            "inn": result.employee.inn,
-            "position": result.employee.position,
-            "hire_date": result.employee.hire_date,
-            "experience_years": result.employee.experience_years,
-            "rate_per_shift": result.employee.rate_per_shift,
-            "dismissal_date": result.employee.dismissal_date,
-            "worked_shifts": result.worked_shifts,
-            "sick_days": result.sick_days,
-            "vacation_days": result.vacation_days,
-            "accrued": result.accrued,
-            "tax": result.tax,
-            "amount_to_pay": result.amount_to_pay,
-        }
+        employee = result.employee
+        return StatementResultRow(
+            statement_id=statement_id,
+            employee_id=employee.employee_id,
+            full_name=employee.full_name,
+            inn=employee.inn,
+            position=employee.position,
+            hire_date=employee.hire_date,
+            experience_years=employee.experience_years,
+            rate_per_shift=employee.rate_per_shift,
+            dismissal_date=employee.dismissal_date,
+            worked_shifts=result.worked_shifts,
+            sick_days=result.sick_days,
+            vacation_days=result.vacation_days,
+            accrued=result.accrued,
+            tax=result.tax,
+            amount_to_pay=result.amount_to_pay,
+        )

@@ -18,10 +18,15 @@ class OrganizationMapper:
         return Organization(row.name, row.inn, row.kpp or "", row.address)
 
     @staticmethod
-    def apply(row: OrganizationRow, organization: Organization) -> None:
-        """Переносит доменные реквизиты в ORM-ряд (КПП-пустота это NULL)."""
+    def to_orm(
+        organization: Organization, row: OrganizationRow | None = None
+    ) -> OrganizationRow:
+        """Создаёт или обновляет реквизиты; пустой КПП записывает как NULL."""
 
+        if row is None:
+            row = OrganizationRow(id=1)
         row.name = organization.name
         row.inn = organization.inn
         row.kpp = organization.kpp or None
         row.address = organization.address
+        return row

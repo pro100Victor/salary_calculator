@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from .period import Period
+from payroll.models.period import Period
 
 
 @dataclass(frozen=True)

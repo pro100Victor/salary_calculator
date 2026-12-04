@@ -1,8 +1,8 @@
 from dataclasses import dataclass
 from decimal import Decimal
 
-from .payroll_result import PayrollResult
-from .period import Period
+from payroll.models.payroll_result import PayrollResult
+from payroll.models.period import Period
 
 
 @dataclass(frozen=True)

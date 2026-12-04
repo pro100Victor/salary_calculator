@@ -3,9 +3,9 @@
 # Текущий этап — лабораторная работа 4
 
 - Приложение по умолчанию работает с PostgreSQL; InMemory — только явный STORAGE_BACKEND=memory и изолированные тесты.
-- Код пакета находится в src/salary_calculator/. main.py и web_main.py — в src, frontend — в корне.
-- Предметные модели: models/. ORM-классы: db/orm/, по одному на файл; db/models.py сохраняет публичные импорты. Классы-мапперы: db/mapping/; db/mappers.py сохраняет API репозиториев.
-- SQL-реализации: db/repositories/, ABC и InMemory: repositories/. Сервисы и методы CLI/HTTP сохранять совместимыми.
+- Код пакета находится в `src/payroll/`. `main.py` и `web_main.py` — в `src/`, `frontend/` — в корне.
+- Предметные модели: `models/`. ORM-классы: `db/orm/`, по одному на файл; `db/models.py` сохраняет публичные импорты. Мапперы из `db/mapping/` преобразуют данные в обе стороны через `to_domain()` и `to_orm()`. Используй абсолютные импорты из `payroll`.
+- В `repositories/` для каждой сущности один модуль: сначала ABC, затем InMemory, затем SQLAlchemy. Сервисы и методы CLI/HTTP сохранять совместимыми.
 - Одна операция SQLServiceProvider — одна Session и транзакция. Commit/rollback только у провайдера, не у репозитория. Ошибки ограничений преобразуются после rollback.
 - Схема создаётся только Alembic, Base.metadata.create_all() запрещён. Не переписывать применённые ревизии; следующая ревизия после b3d7f9a1c5e2 — 5cae56cbd4ce.
 - PK/FK, Mapped/mapped_column, relationship/back_populates и осознанные каскады обязательны. M:N сотрудников и табелей: строки табеля плюс viewonly-навигация.
